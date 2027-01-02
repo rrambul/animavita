@@ -6,7 +6,7 @@ import useLocale from '@/hooks/use-locale';
 import { createReport } from '@/services/reports';
 
 type UseReportProps = {
-  onDone: () => void;
+  onDone: (targetId: string) => void;
 };
 
 export const useReport = ({ onDone }: UseReportProps) => {
@@ -18,14 +18,14 @@ export const useReport = ({ onDone }: UseReportProps) => {
 
   const mutation = useMutation({
     mutationFn: createReport,
-    onSuccess: () => {
+    onSuccess: (_, report) => {
       notify('REPORT.SENT');
-      onDone();
+      onDone(report.target.id);
     },
-    onError: (error) => {
+    onError: (error, report) => {
       if (isAxiosError(error) && error.response?.status === 409) {
         notify('REPORT.ALREADY_REPORTED');
-        onDone();
+        onDone(report.target.id);
         return;
       }
 

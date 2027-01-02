@@ -50,6 +50,7 @@ const PetsTab = () => {
   const [swipedIds, setSwipedIds] = useState<Set<string>>(new Set());
   const [reportedPetId, setReportedPetId] = useState<string | null>(null);
   const cards = pets.filter((p) => !swipedIds.has(p.id));
+  const reportedPet = pets.find((p) => p.id === reportedPetId);
 
   const removeSwipedPet = (petId: string) => {
     setSwipedIds((prev) => {
@@ -77,6 +78,14 @@ const PetsTab = () => {
       next.add(cardId);
       return next;
     });
+  };
+
+  const removeReportedPet = (petId: string) => {
+    if (cards[cards.length - 1]?.id === petId) {
+      deckRef.current?.swipeLeft();
+    } else {
+      handleAnimationComplete(petId);
+    }
   };
 
   const handlePass = () => {
@@ -195,9 +204,9 @@ const PetsTab = () => {
       )}
 
       <ReportSheet
-        target={reportedPetId ? { type: 'pet', id: reportedPetId } : null}
+        target={reportedPet ? { type: 'pet', id: reportedPet.id, name: reportedPet.name } : null}
         onClose={() => setReportedPetId(null)}
-        onReported={() => deckRef.current?.swipeLeft()}
+        onReported={removeReportedPet}
       />
 
       <FiltersModal isOpen={isOpen} onClose={close} onApply={apply}>

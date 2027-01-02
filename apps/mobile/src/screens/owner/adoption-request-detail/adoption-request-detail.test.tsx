@@ -8,6 +8,12 @@ import { AdoptionRequestDetail } from './adoption-request-detail';
 import { server } from '@/test/msw/server';
 import { renderWithProviders } from '@/test/test-utils';
 
+const mockToastShow = jest.fn();
+jest.mock('native-base', () => ({
+  ...jest.requireActual('native-base'),
+  useToast: () => ({ show: mockToastShow, isActive: () => false }),
+}));
+
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 
@@ -326,6 +332,50 @@ describe('AdoptionRequestDetail (Owner)', () => {
 
   describe('reporting the adopter', () => {
     const route = { params: { request: mockPendingRequest } };
+
+    const report = async (user: ReturnType<typeof renderWithProviders>['user']) => {
+      await user.press(screen.getByLabelText('Mais ações'));
+      await user.press(await screen.findByText('Denunciar'));
+      await user.press(await screen.findByText('Comportamento ofensivo'));
+      await user.press(screen.getByText('Enviar denúncia'));
+    };
+
+    it('titles the sheet with the adopter name', async () => {
+      const { user } = renderWithProviders(<AdoptionRequestDetail route={route} />);
+
+      await user.press(screen.getByLabelText('Mais ações'));
+      await user.press(await screen.findByText('Denunciar'));
+
+      expect(await screen.findByText('Denunciar John Doe')).toBeOnTheScreen();
+    });
+
+    it('says the report was sent', async () => {
+      server.use(
+        http.post('*/api/v1/reports', () => HttpResponse.json({ id: 'report1' }, { status: 201 }))
+      );
+      const { user } = renderWithProviders(<AdoptionRequestDetail route={route} />);
+
+      await report(user);
+
+      await waitFor(() =>
+        expect(mockToastShow).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Denúncia enviada. Obrigado por avisar.' })
+        )
+      );
+    });
+
+    it('says the adopter was already reported', async () => {
+      server.use(http.post('*/api/v1/reports', () => HttpResponse.json({}, { status: 409 })));
+      const { user } = renderWithProviders(<AdoptionRequestDetail route={route} />);
+
+      await report(user);
+
+      await waitFor(() =>
+        expect(mockToastShow).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Você já denunciou isso.' })
+        )
+      );
+    });
 
     it('sends a report about the adopter with the chosen reason and comment', async () => {
       let body: unknown;

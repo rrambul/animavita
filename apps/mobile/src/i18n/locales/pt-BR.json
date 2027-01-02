@@ -315,8 +315,7 @@
   },
   "REPORT": {
     "ACTION": "Denunciar",
-    "TITLE_PET": "Denunciar pet",
-    "TITLE_USER": "Denunciar usuário",
+    "TITLE": "Denunciar {{name}}",
     "REASON_LABEL": "Motivo",
     "REASONS": {
       "INAPPROPRIATE_CONTENT": "Foto ou texto inapropriado",

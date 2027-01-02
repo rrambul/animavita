@@ -6,9 +6,18 @@ import {
 } from '@animavita/types';
 import { reportValidationSchema } from '@animavita/validation-schemas';
 import { joiResolver } from '@hookform/resolvers/joi';
-import { Actionsheet, Box, Button, FormControl, Radio, Text, VStack } from 'native-base';
+import {
+  Actionsheet,
+  Button,
+  FormControl,
+  KeyboardAvoidingView,
+  Radio,
+  Text,
+  VStack,
+} from 'native-base';
 import React from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { Platform } from 'react-native';
 
 import { RHFInput } from '@/components/react-hook-form/native-base';
 import useLocale from '@/hooks/use-locale';
@@ -19,48 +28,61 @@ type ReportForm = {
   comment: string;
 };
 
-type ReportTarget = CreateReportRequest['target'];
+type ReportTarget = CreateReportRequest['target'] & { name: string };
 
 type ReportSheetProps = {
   target: ReportTarget | null;
   onClose: () => void;
-  onReported?: () => void;
+  onReported?: (targetId: string) => void;
 };
 
-export const ReportSheet = ({ target, onClose, onReported }: ReportSheetProps) => (
-  <Actionsheet isOpen={!!target} onClose={onClose}>
-    <Actionsheet.Content>
-      {target && <ReportFormContent target={target} onClose={onClose} onReported={onReported} />}
-    </Actionsheet.Content>
-  </Actionsheet>
-);
+export const ReportSheet = ({ target, onClose, onReported }: ReportSheetProps) => {
+  const { report, isReporting } = useReport({
+    onDone: (targetId) => {
+      onReported?.(targetId);
+      onClose();
+    },
+  });
 
-const ReportFormContent = ({
-  target,
-  onClose,
-  onReported,
-}: ReportSheetProps & { target: ReportTarget }) => {
+  return (
+    <Actionsheet isOpen={!!target} onClose={onClose}>
+      <Actionsheet.Content>
+        {target && (
+          <ReportFormContent
+            name={target.name}
+            isReporting={isReporting}
+            onSubmit={(values) =>
+              report({ target: { type: target.type, id: target.id }, ...values })
+            }
+          />
+        )}
+      </Actionsheet.Content>
+    </Actionsheet>
+  );
+};
+
+type ReportFormContentProps = {
+  name: string;
+  isReporting: boolean;
+  onSubmit: (values: ReportForm) => void;
+};
+
+const ReportFormContent = ({ name, isReporting, onSubmit }: ReportFormContentProps) => {
   const { t } = useLocale();
   const form = useForm<ReportForm>({
     resolver: joiResolver(reportValidationSchema),
     mode: 'onChange',
     defaultValues: { comment: '' },
   });
-  const { report, isReporting } = useReport({
-    onDone: () => {
-      onReported?.();
-      onClose();
-    },
-  });
-
-  const submit = (values: ReportForm) => {
-    report({ target, ...values });
-  };
 
   return (
-    <Box width="100%" paddingX={4}>
+    <KeyboardAvoidingView
+      width="100%"
+      paddingX={4}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <Text fontSize="lg" fontWeight="bold" marginBottom={4}>
-        {t(target.type === 'pet' ? 'REPORT.TITLE_PET' : 'REPORT.TITLE_USER')}
+        {t('REPORT.TITLE', { name })}
       </Text>
 
       <VStack space={4}>
@@ -104,13 +126,13 @@ const ReportFormContent = ({
         <Button
           colorScheme="danger"
           size="lg"
-          onPress={() => form.handleSubmit(submit)()}
+          onPress={() => form.handleSubmit(onSubmit)()}
           isLoading={isReporting}
           isDisabled={!form.formState.isValid}
         >
           {t('REPORT.SEND')}
         </Button>
       </VStack>
-    </Box>
+    </KeyboardAvoidingView>
   );
 };

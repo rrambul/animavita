@@ -268,6 +268,40 @@ describe('PetsTab', () => {
         await waitFor(() => expect(screen.queryByText('Mittens')).not.toBeOnTheScreen());
       });
 
+      it('titles the sheet with the pet name', async () => {
+        const { user } = renderWithProviders(<PetsTab />);
+
+        await waitFor(() => expect(screen.getByText('Mittens')).toBeVisible());
+        await user.press(screen.getByLabelText('Mais ações'));
+        await user.press(await screen.findByText('Denunciar'));
+
+        expect(await screen.findByText('Denunciar Mittens')).toBeOnTheScreen();
+      });
+
+      it('leaves the next pet alone when the reported pet was already passed', async () => {
+        let respond = () => {};
+        const answered = new Promise<void>((resolve) => (respond = resolve));
+        server.use(
+          http.post('*/api/v1/reports', async () => {
+            await answered;
+            return HttpResponse.json({ id: 'report1' }, { status: 201 });
+          })
+        );
+        const { user } = renderWithProviders(<PetsTab />);
+
+        await reportTopPet(user);
+        await user.press(screen.getByLabelText('Pular este pet'));
+        await waitFor(() => expect(screen.queryByText('Mittens')).not.toBeOnTheScreen());
+        respond();
+
+        await waitFor(() =>
+          expect(mockToastShow).toHaveBeenCalledWith(
+            expect.objectContaining({ title: 'Denúncia enviada. Obrigado por avisar.' })
+          )
+        );
+        expect(screen.getByText('Rex')).toBeVisible();
+      });
+
       it('says the pet was already reported, and removes it', async () => {
         server.use(http.post('*/api/v1/reports', () => HttpResponse.json({}, { status: 409 })));
         const { user } = renderWithProviders(<PetsTab />);

@@ -10,6 +10,12 @@ import { mockAdoptionRequests } from '@/test/fixtures/adoption-requests';
 import { server } from '@/test/msw/server';
 import { renderWithProviders } from '@/test/test-utils';
 
+const mockToastShow = jest.fn();
+jest.mock('native-base', () => ({
+  ...jest.requireActual('native-base'),
+  useToast: () => ({ show: mockToastShow, isActive: () => false }),
+}));
+
 const mockGoBack = jest.fn();
 
 jest.mock('@/navigation/use-navigation', () => ({
@@ -263,6 +269,50 @@ describe('AdoptionRequestDetail (Adopter)', () => {
   });
 
   describe('reporting the owner', () => {
+    const report = async (user: ReturnType<typeof renderWithProviders>['user']) => {
+      await user.press(screen.getByLabelText('Mais ações'));
+      await user.press(await screen.findByText('Denunciar'));
+      await user.press(await screen.findByText('Falso ou golpe'));
+      await user.press(screen.getByText('Enviar denúncia'));
+    };
+
+    it('titles the sheet with the owner name', async () => {
+      const { user } = renderWithProviders(<AdoptionRequestDetail route={route} />);
+
+      await user.press(screen.getByLabelText('Mais ações'));
+      await user.press(await screen.findByText('Denunciar'));
+
+      expect(await screen.findByText('Denunciar Maria Silva')).toBeOnTheScreen();
+    });
+
+    it('says the report was sent', async () => {
+      server.use(
+        http.post('*/api/v1/reports', () => HttpResponse.json({ id: 'report1' }, { status: 201 }))
+      );
+      const { user } = renderWithProviders(<AdoptionRequestDetail route={route} />);
+
+      await report(user);
+
+      await waitFor(() =>
+        expect(mockToastShow).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Denúncia enviada. Obrigado por avisar.' })
+        )
+      );
+    });
+
+    it('says the owner was already reported', async () => {
+      server.use(http.post('*/api/v1/reports', () => HttpResponse.json({}, { status: 409 })));
+      const { user } = renderWithProviders(<AdoptionRequestDetail route={route} />);
+
+      await report(user);
+
+      await waitFor(() =>
+        expect(mockToastShow).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Você já denunciou isso.' })
+        )
+      );
+    });
+
     it('sends a report about the owner without a comment', async () => {
       let body: unknown;
       server.use(

@@ -6,7 +6,7 @@ import { ReportSheet } from '@/components/report-sheet/report-sheet';
 import useLocale from '@/hooks/use-locale';
 
 type ReportUserMenuProps = {
-  user: Pick<AdoptionRequestResponse['adopter'], 'id' | 'deleted'>;
+  user: Pick<AdoptionRequestResponse['adopter'], 'id' | 'name' | 'deleted'>;
 };
 
 export const ReportUserMenu = ({ user }: ReportUserMenuProps) => {
@@ -23,7 +23,7 @@ export const ReportUserMenu = ({ user }: ReportUserMenuProps) => {
         ]}
       />
       <ReportSheet
-        target={isReporting ? { type: 'user', id: user.id } : null}
+        target={isReporting ? { type: 'user', id: user.id, name: user.name } : null}
         onClose={() => setIsReporting(false)}
       />
     </>
